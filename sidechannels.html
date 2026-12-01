@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side-Channel Case File</title>
+<style>
+  :root{
+    --bg:#0e1116; --surface:#161b22; --surface-2:#1c2230; --line:#2a3340;
+    --ink:#e7edf3; --ink-dim:#9aa7b4; --ink-faint:#687582;
+    --accent:#e8a33d;           /* amber — side channels */
+    --accent-2:#4cb7d6;         /* cyan — no-physical / milestones */
+    --phys:#e07b39;             /* orange — physical access */
+    --nophys:#4cb7d6;           /* cyan — remote access */
+    --prac:#e5484d; --lim:#e8a33d; --theo:#7c8794;
+    --radius:12px;
+    font-synthesis:none;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.5}
+  a{color:var(--accent-2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  header.hero{padding:64px 0 36px;border-bottom:1px solid var(--line)}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:14px 0 8px;letter-spacing:-.02em}
+  .lede{font-size:18px;color:var(--ink-dim);max-width:70ch;margin:0}
+  .lede b{color:var(--ink)}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:34px 0 0}
+  .tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+  .tile .n{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1}
+  .tile .l{font-size:12.5px;color:var(--ink-faint);margin-top:7px;letter-spacing:.02em}
+  @media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+  section{padding:40px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:22px;letter-spacing:-.01em;margin:0 0 4px}
+  .sub{color:var(--ink-faint);font-size:14px;margin:0 0 22px}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .viewbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:var(--ink-dim);padding:6px 12px;font-size:13px;cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--accent);color:#1a1205;font-weight:600}
+  .legend{display:flex;gap:16px;align-items:center;margin-left:auto;font-size:12.5px;color:var(--ink-dim);flex-wrap:wrap}
+  .legend .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  .axis text{fill:var(--ink-faint);font-size:11px}
+  .axis line,.axis path{stroke:var(--line)}
+  .gridline{stroke:var(--line);stroke-dasharray:2 4;opacity:.5}
+  .mark{cursor:pointer;transition:opacity .12s}
+  .mark:hover{opacity:1}
+  .ring{stroke:var(--bg);stroke-width:2}
+
+  .tt{position:fixed;z-index:50;pointer-events:none;background:#0b0e13;border:1px solid var(--line);
+    border-radius:9px;padding:9px 11px;font-size:12.5px;max-width:280px;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;transition:opacity .1s}
+  .tt .t{font-weight:600;color:var(--ink);margin-bottom:3px}
+  .tt .m{color:var(--ink-faint)}
+  .tt .m b{color:var(--ink-dim);font-weight:600}
+
+  /* filters */
+  .filters{display:flex;flex-direction:column;gap:12px;margin-bottom:20px}
+  .frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .frow .lab{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-faint);width:74px;flex:none}
+  .chip{background:var(--surface-2);border:1px solid var(--line);color:var(--ink-dim);
+    padding:5px 11px;border-radius:999px;font-size:12.5px;cursor:pointer;transition:.12s}
+  .chip:hover{border-color:var(--ink-faint)}
+  .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1a1205;font-weight:600}
+  input.search{background:var(--surface-2);border:1px solid var(--line);color:var(--ink);
+    padding:9px 13px;border-radius:9px;font-size:14px;width:min(320px,100%)}
+  input.search::placeholder{color:var(--ink-faint)}
+
+  .count{font-size:13px;color:var(--ink-faint);margin:0 0 14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 17px;display:flex;flex-direction:column}
+  .card .top{display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap}
+  .date{font-variant-numeric:tabular-nums;font-size:13px;color:var(--ink-faint);font-weight:600}
+  .badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:5px}
+  .badge.sc{background:rgba(232,163,61,.14);color:var(--accent)}
+  .badge.ms{background:rgba(76,183,214,.14);color:var(--accent-2)}
+  .prac{margin-left:auto;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:5px}
+  .prac.Practical{background:rgba(229,72,77,.15);color:#ff6b70}
+  .prac.Limited{background:rgba(232,163,61,.15);color:var(--accent)}
+  .prac.Theoretical{background:rgba(124,135,148,.18);color:var(--ink-dim)}
+  .card h3{font-size:16px;margin:0 0 6px;letter-spacing:-.01em}
+  .card p{font-size:13.5px;color:var(--ink-dim);margin:0 0 12px}
+  .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+  .pill{font-size:11px;color:var(--ink-dim);background:var(--surface-2);border:1px solid var(--line);padding:3px 9px;border-radius:6px}
+  .pill b{color:var(--ink-faint);font-weight:600}
+  .src{margin-top:11px;font-size:12.5px}
+
+  table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+  table.tbl th,table.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  table.tbl th{color:var(--ink-faint);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
+  table.tbl tr:hover td{background:var(--surface-2)}
+  .hidden{display:none}
+  footer{padding:36px 0 60px;color:var(--ink-faint);font-size:13px}
+  footer p{margin:4px 0}
+</style>
+</head>
+<body data-palette="#e8a33d,#4cb7d6,#e07b39">
+<div class="tt" id="tt"></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">The Case File</div>
+  <h1>A side-channel attack never touches the math.</h1>
+  <p class="lede">It reads the secret from how the computation <b>behaves</b> — its timing, power draw, sound, stray radio, or cache footprint. Eighty years of attacks that once needed a lab bench and now, increasingly, need only a web page.</p>
+  <div class="stats" id="stats"></div>
+</div></header>
+
+<section><div class="wrap">
+  <h2>From lab bench to network</h2>
+  <p class="sub">Each attack placed by year and by the access it needs — remote at the top, invasive at the bottom. The arc bends upward.</p>
+  <div class="panel">
+    <div class="viewbar">
+      <div class="seg" role="group" aria-label="view">
+        <button id="tl-chart" aria-pressed="true">Chart</button>
+        <button id="tl-table" aria-pressed="false">Table</button>
+      </div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--accent)"></span>Side channel</span>
+        <span><span class="sw" style="background:var(--accent-2)"></span>Milestone</span>
+      </div>
+    </div>
+    <div id="timeline"></div>
+    <div id="timeline-table" class="hidden"></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Does it need to be physical?</h2>
+  <p class="sub">Attacks per decade, split by whether the adversary needs physical access. The remote share keeps climbing.</p>
+  <div class="panel"><div id="decade"></div></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>The case file</h2>
+  <p class="sub">Filter by channel, access, target, and how practical the attack is. Milestones (standards, workshops, defenses) are tracked alongside the attacks.</p>
+  <div class="filters" id="filters"></div>
+  <p class="count" id="count"></p>
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>An original, open catalogue of public side-channel research — built as a starting dataset, not a complete record. Dates and classifications are editable in one array in the page source.</p>
+  <p id="asof"></p>
+</div></footer>
+
+<script>
+// ---------------------------------------------------------------------------
+// DATA.  Edit / extend this array. access ordinal: 0=remote ... 5=invasive.
+// physical = access >= 2. class: 'sc' (side channel) | 'ms' (milestone).
+// ---------------------------------------------------------------------------
+const ACCESS = ["Over the network","Same machine","Same room","Proximity (cm)","Hands on device","Invasive"];
+const CHANNELS = ["Timing","Power","EM","Acoustic","Cache","Microarch","Fault","Optical"];
+
+const DATA = [
+  // ---- Emanations (1943–1995) ----
+  {year:1943,class:'ms',ch:'EM',acc:2,target:'Teleprinters',prac:'Theoretical',title:'TEMPEST (Bell 131-B2)',sum:'Wartime discovery that a cipher teleprinter radiates its plaintext, launching decades of classified emanation-security work.'},
+  {year:1985,class:'sc',ch:'EM',acc:2,target:'Displays',prac:'Practical',title:'Van Eck phreaking',sum:'Showed CRT monitors could be reconstructed at a distance from their electromagnetic emanations using modest equipment.'},
+
+  // ---- Timing, power, faults (1996–2004) ----
+  {year:1996,class:'sc',ch:'Timing',acc:0,target:'RSA / DH / DSS',prac:'Practical',title:'Kocher timing attacks',sum:'Variations in modular-exponentiation time leak private-key bits — the paper that opened modern side-channel analysis.'},
+  {year:1997,class:'sc',ch:'Fault',acc:4,target:'RSA-CRT',prac:'Practical',title:'Bellcore fault attack',sum:'Boneh–DeMillo–Lipton: a single fault during CRT signing factors the RSA modulus outright.'},
+  {year:1998,class:'sc',ch:'Fault',acc:4,target:'DES',prac:'Practical',title:'Differential fault analysis',sum:'Biham–Shamir extended fault attacks to symmetric ciphers, recovering DES keys from faulty ciphertexts.'},
+  {year:1999,class:'ms',ch:'Power',acc:4,target:'DES / AES',prac:'Practical',title:'Differential Power Analysis',sum:'Kocher–Jaffe–Jun turned a smart card’s power trace into a statistical key-recovery method — the DPA era begins.'},
+  {year:2001,class:'ms',ch:'EM',acc:3,target:'Smart cards',prac:'Practical',title:'CHES workshop founded',sum:'Gandolfi et al. demonstrate practical EM analysis the same year the CHES venue formalises the field.'},
+  {year:2003,class:'sc',ch:'Timing',acc:0,target:'RSA (OpenSSL)',prac:'Practical',title:'Remote timing is practical',sum:'Brumley–Boneh recovered an OpenSSL RSA key across a network, ending the belief that timing attacks needed local access.'},
+
+  // ---- Caches & shared hardware (2005–2017) ----
+  {year:2005,class:'sc',ch:'Cache',acc:1,target:'AES',prac:'Practical',title:'Cache-timing AES',sum:'Bernstein, and Osvik–Shamir–Tromer, showed table-lookup AES leaks the key through data-cache timing.'},
+  {year:2006,class:'sc',ch:'Cache',acc:1,target:'RSA',prac:'Practical',title:'Cache missing for fun and profit',sum:'Percival exploited simultaneous multithreading so one thread spies on another’s cache accesses.'},
+  {year:2013,class:'sc',ch:'Cache',acc:1,target:'RSA / ECDSA',prac:'Practical',title:'Flush+Reload',sum:'Yarom–Falkner’s shared-page technique reads another process’s key-dependent memory accesses with high precision.'},
+  {year:2014,class:'ms',ch:'Fault',acc:1,target:'DRAM',prac:'Practical',title:'Rowhammer',sum:'Repeated row activations flip bits in adjacent DRAM — a software-only fault channel with wide security fallout.'},
+  {year:2015,class:'sc',ch:'Acoustic',acc:2,target:'RSA (GnuPG)',prac:'Practical',title:'Acoustic cryptanalysis',sum:'Genkin–Shamir–Tromer extracted RSA keys from the high-pitched coil noise a laptop makes while decrypting.'},
+  {year:2016,class:'sc',ch:'Cache',acc:1,target:'RSA (OpenSSL)',prac:'Practical',title:'CacheBleed',sum:'Timing of cache-bank conflicts broke a constant-time-looking RSA implementation on Sandy Bridge.'},
+  {year:2016,class:'sc',ch:'Microarch',acc:1,target:'Cross-VM',prac:'Limited',title:'DRAMA',sum:'Pessl et al. used DRAM row-buffer timing for cross-CPU, cross-VM covert and side channels.'},
+  {year:2017,class:'sc',ch:'Power',acc:4,target:'Lattice NTT',prac:'Practical',title:'Single-trace NTT attack',sum:'Primas–Pessl–Mangard recovered lattice secrets from one power trace of the number-theoretic transform — an early PQC warning.'},
+
+  // ---- Speculation, microarchitecture & PQC (2018– ) ----
+  {year:2018,class:'ms',ch:'Microarch',acc:1,target:'Any',prac:'Practical',title:'Spectre',sum:'Kocher et al. weaponised speculative execution to leak memory across boundaries on nearly every modern CPU.',url:'https://meltdownattack.com'},
+  {year:2018,class:'sc',ch:'Microarch',acc:1,target:'Kernel memory',prac:'Practical',title:'Meltdown',sum:'Out-of-order execution let unprivileged code read kernel memory through the cache on affected Intel chips.',url:'https://meltdownattack.com'},
+  {year:2018,class:'sc',ch:'Microarch',acc:1,target:'SGX',prac:'Practical',title:'Foreshadow (L1TF)',sum:'A speculative fault leaked the contents of Intel SGX enclaves and the L1 cache across guests.',url:'https://foreshadowattack.eu'},
+  {year:2019,class:'sc',ch:'Microarch',acc:1,target:'Any',prac:'Practical',title:'MDS (ZombieLoad / RIDL / Fallout)',sum:'Microarchitectural data sampling leaked in-flight data from CPU fill buffers and ports.',url:'https://zombieloadattack.com'},
+  {year:2020,class:'sc',ch:'Microarch',acc:1,target:'SGX',prac:'Limited',title:'Load Value Injection',sum:'The reverse of Meltdown: inject attacker data into a victim’s speculative load to hijack enclave execution.',url:'https://lviattack.eu'},
+  {year:2020,class:'sc',ch:'Power',acc:0,target:'SGX / AES',prac:'Practical',title:'PLATYPUS',sum:'Unprivileged reads of the RAPL power interface turned software energy telemetry into a key-recovery channel.',url:'https://platypusattack.com'},
+  {year:2022,class:'sc',ch:'Timing',acc:0,target:'SIKE / CT code',prac:'Practical',title:'Hertzbleed',sum:'CPU frequency scaling converts power differences into remote timing, breaking a constant-time SIKE implementation.',url:'https://hertzbleed.com'},
+  {year:2022,class:'sc',ch:'Power',acc:4,target:'Kyber / Dilithium',prac:'Practical',title:'Generic SCA on PQC KEMs',sum:'Ravi et al. systematised chosen-ciphertext power/EM attacks against lattice KEMs and signatures.'},
+  {year:2023,class:'sc',ch:'Microarch',acc:1,target:'AES / Any',prac:'Practical',title:'Downfall (GDS)',sum:'Gather Data Sampling leaked registers and keys across tenants on several Intel generations.',url:'https://downfall.page'},
+  {year:2023,class:'sc',ch:'Microarch',acc:1,target:'Any',prac:'Practical',title:'Zenbleed',sum:'A speculation bug on AMD Zen 2 leaked register contents, including cryptographic material, at speed.'},
+  {year:2023,class:'sc',ch:'Timing',acc:0,target:'ML-KEM (Kyber)',prac:'Practical',title:'KyberSlash',sum:'Secret-dependent division timing in widely used Kyber code leaked the key in practical settings.',url:'https://kyberslash.cr.yp.to'},
+  {year:2024,class:'sc',ch:'Timing',acc:1,target:'ML-KEM (Kyber)',prac:'Limited',title:'Clangover',sum:'A compiler turned constant-time ML-KEM reference code into a secret-dependent branch, reintroducing a timing leak.'},
+  {year:2024,class:'sc',ch:'Microarch',acc:1,target:'CT crypto / PQC',prac:'Practical',title:'GoFetch',sum:'Apple’s data-memory-dependent prefetcher leaks from constant-time code, including post-quantum implementations.',url:'https://gofetch.fail'},
+
+  // ---- Classic timing / power / EM (added) ----
+  {year:2000,class:'sc',ch:'Timing',acc:0,target:'RSA-CRT',prac:'Practical',title:'Schindler timing attack',sum:'A timing attack exploiting Montgomery reductions in RSA-CRT signing, sharpening Kocher’s technique against real implementations.'},
+  {year:2002,class:'sc',ch:'EM',acc:3,target:'Smart cards',prac:'Practical',title:'The EM side channel(s)',sum:'Agrawal et al. (IBM) mapped the electromagnetic channels of chips and showed they can exceed power analysis.'},
+  {year:2009,class:'sc',ch:'Microarch',acc:1,target:'RSA',prac:'Limited',title:'Branch prediction analysis',sum:'Aciiçmez showed the CPU branch predictor leaks the key-dependent path of RSA exponentiation.'},
+  {year:2011,class:'sc',ch:'Timing',acc:0,target:'ECDSA (OpenSSL)',prac:'Practical',title:'Remote ECDSA timing',sum:'Brumley–Tuveri recovered an ECDSA private key over the network from a non-constant-time Montgomery ladder.'},
+  {year:2013,class:'sc',ch:'Timing',acc:0,target:'TLS (AES-CBC)',prac:'Practical',title:'Lucky Thirteen',sum:'AlFardan–Paterson turned MAC-then-encrypt timing in TLS CBC mode into a plaintext-recovery attack.'},
+
+  // ---- Cache & microarchitecture (added) ----
+  {year:2014,class:'sc',ch:'Cache',acc:1,target:'ECDSA',prac:'Practical',title:'Ooh Aah… Just a Little Bit',sum:'Benger et al. used Flush+Reload to recover ECDSA nonces — and keys — from a handful of signatures.'},
+  {year:2015,class:'sc',ch:'Cache',acc:1,target:'RSA / ECDSA',prac:'Practical',title:'Last-level cache Prime+Probe',sum:'Liu et al. made cross-core last-level cache attacks practical without any shared memory.'},
+  {year:2015,class:'sc',ch:'Cache',acc:1,target:'Any',prac:'Practical',title:'Cache Template Attacks',sum:'Gruss et al. automated the discovery and exploitation of cache leakage across arbitrary binaries.'},
+  {year:2016,class:'sc',ch:'Cache',acc:1,target:'ARM / Any',prac:'Practical',title:'ARMageddon',sum:'Lipp et al. ported Flush+Reload and Prime+Probe to mobile ARM, attacking crypto and keystrokes on phones.'},
+  {year:2018,class:'sc',ch:'Microarch',acc:1,target:'ECDSA',prac:'Practical',title:'TLBleed',sum:'Gras et al. leaked an ECDSA key through the translation-lookaside buffer, sidestepping cache defenses.'},
+  {year:2018,class:'sc',ch:'Microarch',acc:1,target:'ECDSA',prac:'Practical',title:'PortSmash',sum:'Execution-port contention between SMT threads leaked a TLS server’s private key.'},
+  {year:2019,class:'sc',ch:'Microarch',acc:0,target:'Any',prac:'Limited',title:'NetSpectre',sum:'A fully remote Spectre variant that leaks memory over the network, bit by slow bit.'},
+  {year:2019,class:'sc',ch:'Fault',acc:1,target:'RSA',prac:'Limited',title:'RAMBleed',sum:'Turned Rowhammer from a write primitive into a read one, recovering an RSA key via bit-dependent flips.'},
+  {year:2020,class:'sc',ch:'Microarch',acc:1,target:'ECDSA (SGX)',prac:'Practical',title:'CrossTalk (SRBDS)',sum:'Staging data in a shared CPU buffer let one core read another core’s in-flight secrets across enclaves.'},
+  {year:2022,class:'sc',ch:'Microarch',acc:1,target:'Any',prac:'Practical',title:'Retbleed',sum:'Showed return instructions remain speculatively exploitable, defeating retpoline mitigations.'},
+  {year:2022,class:'sc',ch:'Microarch',acc:1,target:'SGX',prac:'Practical',title:'ÆPIC Leak',sum:'An architectural (non-speculative) bug that reads stale SGX enclave data straight from the local APIC.',url:'https://aepicleak.com'},
+  {year:2023,class:'sc',ch:'Power',acc:1,target:'Any',prac:'Limited',title:'Collide+Power',sum:'A generic channel that leaks data through the power cost of collisions in shared CPU structures.',url:'https://collidepower.com'},
+  {year:2023,class:'sc',ch:'Microarch',acc:0,target:'Safari / Any',prac:'Practical',title:'iLeakage',sum:'A Spectre-style attack from a web page that reads secrets from Safari on Apple silicon.',url:'https://ileakage.com'},
+  {year:2024,class:'sc',ch:'Microarch',acc:1,target:'AES / Any',prac:'Limited',title:'Pathfinder',sum:'Manipulating the branch predictor’s history recovered AES keys and leaked program control flow.'},
+
+  // ---- Fault & power injection (added) ----
+  {year:2017,class:'sc',ch:'Fault',acc:1,target:'TrustZone',prac:'Practical',title:'CLKSCREW',sum:'Tang et al. abused energy-management (DVFS) from software to fault TrustZone and extract keys.'},
+  {year:2019,class:'sc',ch:'Fault',acc:1,target:'SGX / AES',prac:'Practical',title:'Plundervolt',sum:'Software undervolting corrupted SGX computations, breaking AES-NI and RSA inside the enclave.',url:'https://plundervolt.com'},
+  {year:2020,class:'sc',ch:'Fault',acc:4,target:'SGX',prac:'Practical',title:'VoltPillager',sum:'A hardware voltage-glitching interposer defeated SGX even after the Plundervolt software fix.'},
+  {year:2021,class:'sc',ch:'Fault',acc:1,target:'DRAM',prac:'Practical',title:'Blacksmith',sum:'Non-uniform hammering patterns bypassed in-DRAM Rowhammer defenses on current modules.'},
+
+  // ---- Post-quantum implementations (added) ----
+  {year:2019,class:'sc',ch:'Power',acc:4,target:'Lattice KEMs',prac:'Practical',title:'Generic SCA on CCA KEMs',sum:'Ravi et al. built a plaintext-checking oracle from EM/power leakage to recover keys from Kyber and related KEMs.'},
+  {year:2020,class:'sc',ch:'Timing',acc:0,target:'FrodoKEM',prac:'Practical',title:'FO-transform timing attack',sum:'Guo–Johansson–Nilsson exploited timing in the Fujisaki–Okamoto re-encryption to recover FrodoKEM keys.'},
+  {year:2021,class:'sc',ch:'Power',acc:4,target:'Kyber',prac:'Practical',title:'k-trace attack on masked Kyber',sum:'Hamburg et al. combined chosen ciphertexts with few power traces to break a masked CCA-secure Kyber.'},
+  {year:2021,class:'sc',ch:'Power',acc:4,target:'Saber',prac:'Practical',title:'Masked Saber message decode',sum:'Ngo et al. recovered the session key from a first-order masked Saber via its message-decoding leakage.'},
+  {year:2022,class:'sc',ch:'Power',acc:4,target:'Kyber',prac:'Practical',title:'Masked message-encoding attack',sum:'Showed the masked message encoder of Kyber still leaks enough to recover the key with deep learning.'},
+  {year:2022,class:'sc',ch:'Power',acc:4,target:'Dilithium',prac:'Practical',title:'SCA on Dilithium',sum:'Ravi et al. extended chosen-input power/EM attacks to the ML-DSA signature scheme.'},
+  {year:2023,class:'sc',ch:'Power',acc:4,target:'Kyber',prac:'Practical',title:'Pair-pointwise multiplication attack',sum:'Breaking DPA-protected Kyber by targeting the incomplete-NTT pair-pointwise multiplication.'},
+  {year:2025,class:'sc',ch:'Power',acc:4,target:'Kyber / Dilithium',prac:'Practical',title:'Non-profiled higher-order SCA',sum:'Tosun et al. recovered full keys from masked Kyber and Dilithium without a profiling device.'},
+
+  // ---- Milestones / defenses ----
+  {year:2011,class:'ms',ch:'Timing',acc:0,target:'General',prac:'Theoretical',title:'NaCl constant-time design',sum:'A cryptographic library built so running time never depends on secrets — constant-time becomes a norm.'},
+  {year:2019,class:'ms',ch:'Power',acc:4,target:'Modules',prac:'Theoretical',title:'FIPS 140-3 testing',sum:'US/Canadian validation adds non-invasive side-channel testing expectations for certified crypto modules.'},
+  {year:2024,class:'ms',ch:'Timing',acc:0,target:'PQC',prac:'Theoretical',title:'FIPS 203/204/205',sum:'NIST standardises ML-KEM, ML-DSA and SLH-DSA — shifting side-channel attention to their implementations.'},
+];
+
+// ---------------------------------------------------------------------------
+const $=s=>document.querySelector(s), tt=$('#tt');
+const CLASS_COLOR={sc:'var(--accent)',ms:'var(--accent-2)'};
+function showTT(html,e){tt.innerHTML=html;tt.style.opacity=1;moveTT(e);}
+function moveTT(e){const p=12;let x=e.clientX+p,y=e.clientY+p;
+  const r=tt.getBoundingClientRect();
+  if(x+r.width>innerWidth)x=e.clientX-r.width-p;
+  if(y+r.height>innerHeight)y=e.clientY-r.height-p;
+  tt.style.left=x+'px';tt.style.top=y+'px';}
+function hideTT(){tt.style.opacity=0;}
+
+// ---- stats ----
+(function(){
+  const atks=DATA.filter(d=>d.class==='sc');
+  const d2020=atks.filter(d=>d.year>=2020);
+  const remote=d2020.filter(d=>d.acc<2).length;
+  const yrs=DATA.map(d=>d.year);
+  const tiles=[
+    [atks.length,'attacks catalogued'],
+    [CHANNELS.length,'physical channels'],
+    [Math.round(remote/d2020.length*100)+'%','of 2020s attacks need no physical access'],
+    [(Math.min(...yrs))+'–'+(Math.max(...yrs)),'years covered'],
+  ];
+  $('#stats').innerHTML=tiles.map(t=>`<div class="tile"><div class="n">${t[0]}</div><div class="l">${t[1]}</div></div>`).join('');
+})();
+
+// ---- timeline scatter ----
+function drawTimeline(){
+  const W=1040,H=380,m={t:16,r:16,b:34,l:118};
+  const x0=1940,x1=2026;
+  const xs=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r);
+  const ys=i=>m.t+i/(ACCESS.length-1)*(H-m.t-m.b);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Attacks by year and access level">`;
+  // y gridlines + labels
+  ACCESS.forEach((a,i)=>{
+    s+=`<line class="gridline" x1="${m.l}" y1="${ys(i)}" x2="${W-m.r}" y2="${ys(i)}"/>`;
+    s+=`<text x="${m.l-10}" y="${ys(i)+4}" text-anchor="end" fill="var(--ink-faint)" font-size="11.5">${a}</text>`;
+  });
+  // x ticks
+  for(let y=1950;y<=2020;y+=10){
+    s+=`<line class="gridline" x1="${xs(y)}" y1="${m.t}" x2="${xs(y)}" y2="${H-m.b}"/>`;
+    s+=`<text x="${xs(y)}" y="${H-m.b+18}" text-anchor="middle">${y}</text>`;
+  }
+  // jitter overlapping points slightly on y
+  const seen={};
+  DATA.forEach(d=>{
+    const key=d.year+'-'+d.acc; seen[key]=(seen[key]||0)+1;
+    const jit=((seen[key]-1)%3-1)*7;
+    const cx=xs(d.year), cy=ys(d.acc)+jit;
+    const col=CLASS_COLOR[d.class];
+    if(d.class==='ms'){
+      s+=`<rect class="mark ring" data-i x="${cx-5}" y="${cy-5}" width="10" height="10" rx="2" transform="rotate(45 ${cx} ${cy})" fill="${col}" opacity=".9" data-t="${esc(d.title)}" data-d='${payload(d)}'/>`;
+    }else{
+      s+=`<circle class="mark ring" cx="${cx}" cy="${cy}" r="6" fill="${col}" opacity=".88" data-d='${payload(d)}'/>`;
+    }
+  });
+  s+='</svg>';
+  $('#timeline').innerHTML=s;
+  bindMarks($('#timeline'));
+}
+function payload(d){return esc(JSON.stringify({t:d.title,y:d.year,c:d.ch,a:ACCESS[d.acc],g:d.target,p:d.prac}));}
+function esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/'/g,'&#39;').replace(/"/g,'&quot;');}
+function bindMarks(root){
+  root.querySelectorAll('.mark').forEach(el=>{
+    el.addEventListener('mousemove',e=>{
+      const d=JSON.parse(el.getAttribute('data-d').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&amp;/g,'&'));
+      showTT(`<div class="t">${d.t} · ${d.y}</div><div class="m"><b>Channel</b> ${d.c} &nbsp; <b>Access</b> ${d.a}<br><b>Target</b> ${d.g} &nbsp; <b>Practicality</b> ${d.p}</div>`,e);
+    });
+    el.addEventListener('mouseleave',hideTT);
+  });
+}
+function timelineTable(){
+  const rows=[...DATA].sort((a,b)=>b.year-a.year).map(d=>
+    `<tr><td>${d.year}</td><td>${d.title}</td><td>${d.ch}</td><td>${ACCESS[d.acc]}</td><td>${d.target}</td><td>${d.prac}</td></tr>`).join('');
+  $('#timeline-table').innerHTML=`<table class="tbl"><thead><tr><th>Year</th><th>Attack</th><th>Channel</th><th>Access</th><th>Target</th><th>Practicality</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+$('#tl-chart').onclick=()=>{toggleTL(true)};
+$('#tl-table').onclick=()=>{toggleTL(false)};
+function toggleTL(chart){
+  $('#tl-chart').setAttribute('aria-pressed',chart);$('#tl-table').setAttribute('aria-pressed',!chart);
+  $('#timeline').classList.toggle('hidden',!chart);$('#timeline-table').classList.toggle('hidden',chart);
+}
+
+// ---- decade bar (physical vs remote) ----
+function drawDecade(){
+  const decs={};
+  DATA.filter(d=>d.class==='sc').forEach(d=>{
+    const dec=Math.floor(d.year/10)*10;
+    decs[dec]=decs[dec]||{no:0,yes:0};
+    if(d.acc<2)decs[dec].no++;else decs[dec].yes++;
+  });
+  const keys=Object.keys(decs).map(Number).sort((a,b)=>a-b);
+  const maxTot=Math.max(...keys.map(k=>decs[k].no+decs[k].yes));
+  const W=1040,H=300,m={t:16,r:16,b:40,l:40};
+  const bw=(W-m.l-m.r)/keys.length;
+  const ys=v=>H-m.b-(v/maxTot)*(H-m.t-m.b);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Attacks per decade by access type">`;
+  for(let v=0;v<=maxTot;v+= (maxTot>20?10:5)){
+    s+=`<line class="gridline" x1="${m.l}" y1="${ys(v)}" x2="${W-m.r}" y2="${ys(v)}"/>`;
+    s+=`<text x="${m.l-8}" y="${ys(v)+4}" text-anchor="end">${v}</text>`;
+  }
+  keys.forEach((k,i)=>{
+    const x=m.l+i*bw+bw*0.18, w=bw*0.64;
+    const no=decs[k].no, yes=decs[k].yes;
+    const yNo=ys(no), yYes=ys(no+yes);
+    // physical (bottom), remote (top) stacked; 2px gap
+    s+=`<rect class="mark ring" x="${x}" y="${yNo+1}" width="${w}" height="${Math.max(0,H-m.b-yNo-1)}" rx="4" fill="var(--phys)" data-d='${esc(JSON.stringify({t:k+'s',a:'Physical access',n:yes}))}'/>`;
+    s+=`<rect class="mark ring" x="${x}" y="${yYes}" width="${w}" height="${Math.max(0,yNo-yYes-2)}" rx="4" fill="var(--nophys)" data-d='${esc(JSON.stringify({t:k+'s',a:'No physical access',n:no}))}'/>`;
+    s+=`<text x="${x+w/2}" y="${H-m.b+18}" text-anchor="middle">${k}s</text>`;
+    s+=`<text x="${x+w/2}" y="${yYes-6}" text-anchor="middle" fill="var(--ink-dim)" font-size="11">${no+yes}</text>`;
+  });
+  s+='</svg>';
+  // legend
+  s+=`<div class="legend" style="margin-top:10px"><span><span class="sw" style="background:var(--nophys)"></span>No physical access</span><span><span class="sw" style="background:var(--phys)"></span>Physical access</span></div>`;
+  $('#decade').innerHTML=s;
+  $('#decade').querySelectorAll('.mark').forEach(el=>{
+    el.addEventListener('mousemove',e=>{const d=JSON.parse(el.getAttribute('data-d').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&'));
+      showTT(`<div class="t">${d.t}</div><div class="m"><b>${d.a}</b> · ${d.n} attack${d.n===1?'':'s'}</div>`,e);});
+    el.addEventListener('mouseleave',hideTT);
+  });
+}
+
+// ---- filters + catalogue ----
+const state={q:'',ch:null,acc:null,prac:null,cls:null,pqc:null};
+const PQCRE=/Kyber|ML-KEM|ML-DSA|Dilithium|Saber|Frodo|SIKE|PQC|post-quantum|Lattice|NTT|SLH/i;
+function buildFilters(){
+  const mk=(items,key)=>items.map(v=>`<button class="chip" data-key="${key}" data-v="${v}" aria-pressed="false">${v}</button>`).join('');
+  $('#filters').innerHTML=`
+    <div class="frow"><span class="lab">Search</span><input class="search" id="q" placeholder="name, target, summary…"></div>
+    <div class="frow"><span class="lab">Channel</span>${mk(CHANNELS,'ch')}</div>
+    <div class="frow"><span class="lab">Access</span>${mk(ACCESS,'acc')}</div>
+    <div class="frow"><span class="lab">Practical</span>${mk(['Practical','Limited','Theoretical'],'prac')}</div>
+    <div class="frow"><span class="lab">Type</span>${mk([['Side channel','sc'],['Milestone','ms']].map(x=>x[0]),'cls')}</div>
+    <div class="frow"><span class="lab">Focus</span><button class="chip" data-key="pqc" data-v="PQC targets" aria-pressed="false">PQC targets only</button></div>`;
+  $('#q').addEventListener('input',e=>{state.q=e.target.value.toLowerCase();render();});
+  $('#filters').querySelectorAll('.chip').forEach(c=>{
+    c.onclick=()=>{
+      const key=c.dataset.key, v=c.dataset.v;
+      const val=(key==='acc')?ACCESS.indexOf(v):(key==='cls')?(v==='Side channel'?'sc':'ms'):(key==='pqc')?true:v;
+      state[key]=state[key]===val?null:val;
+      $('#filters').querySelectorAll(`.chip[data-key="${key}"]`).forEach(o=>o.setAttribute('aria-pressed',
+        o.dataset.v===v && state[key]!==null ? 'true':'false'));
+      render();
+    };
+  });
+}
+function match(d){
+  if(state.pqc&&!PQCRE.test(d.target))return false;
+  if(state.ch&&d.ch!==state.ch)return false;
+  if(state.acc!==null&&d.acc!==state.acc)return false;
+  if(state.prac&&d.prac!==state.prac)return false;
+  if(state.cls&&d.class!==state.cls)return false;
+  if(state.q){const h=(d.title+' '+d.target+' '+d.sum+' '+d.ch).toLowerCase();if(!h.includes(state.q))return false;}
+  return true;
+}
+function render(){
+  const list=[...DATA].filter(match).sort((a,b)=>b.year-a.year);
+  $('#count').textContent=`${list.length} of ${DATA.length} entries`;
+  $('#grid').innerHTML=list.map(d=>{
+    const cls=d.class==='sc'?'sc':'ms', clsl=d.class==='sc'?'Side channel':'Milestone';
+    const src=d.url?`<div class="src"><a href="${d.url}" target="_blank" rel="noopener">Primary source →</a></div>`:'';
+    return `<article class="card">
+      <div class="top"><span class="date">${d.year}</span>
+        <span class="badge ${cls}">${clsl}</span>
+        <span class="prac ${d.prac}">${d.prac}</span></div>
+      <h3>${d.title}</h3><p>${d.sum}</p>
+      <div class="meta">
+        <span class="pill"><b>Channel</b> ${d.ch}</span>
+        <span class="pill"><b>Access</b> ${ACCESS[d.acc]}</span>
+        <span class="pill"><b>Target</b> ${d.target}</span>
+      </div>${src}</article>`;
+  }).join('');
+}
+
+// init
+drawTimeline();timelineTable();drawDecade();buildFilters();render();
+addEventListener('resize',()=>{drawTimeline();drawDecade();});
+$('#asof').textContent='Seed dataset — '+DATA.length+' entries · compiled '+new Date().toISOString().slice(0,10);
+</script>
+</body>
+</html>
